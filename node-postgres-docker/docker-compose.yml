@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # ১. আমাদের PostgreSQL ডাটাবেজ
+  postgres_db:
+    image: postgres:15
+    container_name: my_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: siam
+      POSTGRES_PASSWORD: mypassword123
+      POSTGRES_DB: mydb
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data # এটি আপনার ডাটা আজীবনের জন্য সেভ রাখবে!
+
+  # ২. ব্রাউজারে ডাটাবেজ দেখার জন্য pgAdmin (কোনো সফটওয়্যার ইনস্টল ছাড়াই!)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: my_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres_db
+
+volumes:
+  db_data: # ডকার এখানে সব ডাটা সুরক্ষিত রাখবে
