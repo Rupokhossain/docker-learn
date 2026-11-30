@@ -1,0 +1,82 @@
+services:
+  # ১. PostgreSQL ডেটাবেজ
+  postgres-db:
+    image: postgres
+    container_name: inv_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: inventory_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d inventory_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ২. Redis সার্ভিস
+  redis-db:
+    image: redis:alpine
+    container_name: inv_redis
+    restart: always
+    command: redis-server --requirepass myredispassword
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=myredispassword redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ৩. Node + Prisma Backend
+  backend-app:
+    build: ./Inventory-Order-Management-System-Backend
+    container_name: inv_backend
+    restart: always
+    env_file:
+      - ./Inventory-Order-Management-System-Backend/.env
+    environment:
+      PORT: "5000"
+      BACKEND_URL: "http://localhost"
+      FRONTEND_URL: "http://localhost"
+      DATABASE_URL: "postgresql://postgres:mysecretpassword@postgres-db:5432/inventory_db?schema=public"
+      REDIS_HOST: "redis-db"
+      REDIS_PORT: "6379"
+      REDIS_USER: "default"
+      REDIS_PASSWORD: "myredispassword"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      redis-db:
+        condition: service_healthy
+
+  # ৪. Next.js Frontend
+  frontend-app:
+    build:
+      context: ./inventory-order-management-system-frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost/api/v1"
+    container_name: inv_frontend
+    restart: always
+    depends_on:
+      - backend-app
+
+  # ৫. Nginx Reverse Proxy (এক দরজায় Frontend + Backend)
+  nginx:
+    image: nginx:alpine
+    container_name: inv_nginx
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend-app
+      - backend-app
+
+volumes:
+  pgdata:
